@@ -20,3 +20,6 @@ button{background:var(--blue);color:var(--bg);border:0;border-radius:10px;paddin
 .order select{width:auto;margin:0 12px 0 0;background:var(--bg)}
 [hidden]{display:none!important}
 .hp{position:absolute;left:-9999px}
+.bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+main{background:color-mix(in srgb,var(--bg) 85%,transparent)}
+@media(prefers-reduced-motion:reduce){.bg{display:none}}

@@ -1,4 +1,6 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Штуки на заказ</title></head><body><main>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Штуки на заказ</title></head><body>
+<video class="bg" src="bg.mp4" autoplay muted loop playsinline></video>
+<main>
 <h1>Штуки на заказ</h1>
 <p>Отметь, что хочешь, оставь контакт — я напишу и всё обсудим.</p>
 <form id="form">
@@ -9,6 +11,7 @@
 <label>Имя<input name="name" required maxlength="80"></label>
 <label>Telegram, телефон или VK<input name="contact" required maxlength="120"></label>
 <label>Пожелания<textarea name="comment" rows="4" maxlength="1000"></textarea></label>
+<label>Фото или файлы (до 3 штук, вместе до 10 МБ)<input type="file" id="files" multiple></label>
 <input class="hp" name="website" tabindex="-1" autocomplete="off">
 <button>Отправить заявку</button>
 <p id="msg" role="status"></p>
@@ -19,7 +22,7 @@
 const ITEMS = [["Футболка","tshirt"],["Ковёр","rug"],["Обложка","cover"],["Табличка","sign"],["Акриловая штука","acrylic"]];
 const $ = id => document.getElementById(id);
 $("grid").innerHTML = ITEMS.map(([t,f]) => `<label class="item">
-<img src="img/${f}.jpg" alt="${t}" onerror="this.outerHTML='<div class=ph>Фото скоро</div>'">
+<img src="img/${f}.jpg" alt="${t}" onerror="this.onerror=null;this.src='img/${f}.svg'">
 <span><input type="checkbox" name="item" value="${t}">${t}</span></label>`).join("");
 $("grid").onchange = () => $("rug").hidden = !document.querySelector('[value="Ковёр"]').checked;
 
@@ -29,14 +32,25 @@ $("form").onsubmit = async e => {
   if (d.get("website")) return;
   const items = d.getAll("item").map(i => i === "Ковёр" ? `Ковёр (${d.get("size").toLowerCase()})` : i);
   if (!items.length) return $("msg").textContent = "Отметь хотя бы одну вещь.";
+  const list = [...$("files").files];
+  if (list.length > 3 || list.reduce((s, f) => s + f.size, 0) > 10 * 1024 * 1024)
+    return $("msg").textContent = "Можно до 3 файлов, вместе не больше 10 МБ.";
   btn.disabled = true;
+  $("msg").textContent = "Отправляю…";
   try {
     // без заголовков: так браузер не делает preflight, который Apps Script не понимает
+    const files = await Promise.all(list.map(f => new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok({ name: f.name, type: f.type || "application/octet-stream", data: r.result.split(",")[1] });
+      r.onerror = no;
+      r.readAsDataURL(f);
+    })));
     const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({
-      items: items.join(", "), name: d.get("name"), contact: d.get("contact"), comment: d.get("comment") }) });
-    if (!(await res.json()).ok) throw new Error();
+      items: items.join(", "), name: d.get("name"), contact: d.get("contact"), comment: d.get("comment"), files }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error();
     form.reset(); $("rug").hidden = true;
-    $("msg").textContent = "Заявка отправлена, скоро напишу!";
+    $("msg").textContent = out.filesOk ? "Заявка отправлена, скоро напишу!" : "Заявка ушла, а файлы нет. Пришли их мне напрямую.";
   } catch { $("msg").textContent = "Не отправилось. Попробуй ещё раз или напиши мне напрямую."; }
   btn.disabled = false;
 };
