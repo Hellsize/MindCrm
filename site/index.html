@@ -1,0 +1,43 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>Штуки на заказ</title></head><body><main>
+<h1>Штуки на заказ</h1>
+<p>Отметь, что хочешь, оставь контакт — я напишу и всё обсудим.</p>
+<form id="form">
+<div class="grid" id="grid"></div>
+<div id="rug" hidden><h2>Размер ковра</h2>
+<select name="size"><option>Маленький</option><option>Средний</option><option>Большой</option></select></div>
+<h2>Как с тобой связаться</h2>
+<label>Имя<input name="name" required maxlength="80"></label>
+<label>Telegram, телефон или VK<input name="contact" required maxlength="120"></label>
+<label>Пожелания<textarea name="comment" rows="4" maxlength="1000"></textarea></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off">
+<button>Отправить заявку</button>
+<p id="msg" role="status"></p>
+</form></main>
+<script src="config.js"></script>
+<script>
+// Чтобы поменять товары или фото — правь этот список, фото клади в папку img
+const ITEMS = [["Футболка","tshirt"],["Ковёр","rug"],["Обложка","cover"],["Табличка","sign"],["Акриловая штука","acrylic"]];
+const $ = id => document.getElementById(id);
+$("grid").innerHTML = ITEMS.map(([t,f]) => `<label class="item">
+<img src="img/${f}.jpg" alt="${t}" onerror="this.outerHTML='<div class=ph>Фото скоро</div>'">
+<span><input type="checkbox" name="item" value="${t}">${t}</span></label>`).join("");
+$("grid").onchange = () => $("rug").hidden = !document.querySelector('[value="Ковёр"]').checked;
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, d = new FormData(form), btn = form.querySelector("button");
+  if (d.get("website")) return;
+  const items = d.getAll("item").map(i => i === "Ковёр" ? `Ковёр (${d.get("size").toLowerCase()})` : i);
+  if (!items.length) return $("msg").textContent = "Отметь хотя бы одну вещь.";
+  btn.disabled = true;
+  try {
+    // без заголовков: так браузер не делает preflight, который Apps Script не понимает
+    const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({
+      items: items.join(", "), name: d.get("name"), contact: d.get("contact"), comment: d.get("comment") }) });
+    if (!(await res.json()).ok) throw new Error();
+    form.reset(); $("rug").hidden = true;
+    $("msg").textContent = "Заявка отправлена, скоро напишу!";
+  } catch { $("msg").textContent = "Не отправилось. Попробуй ещё раз или напиши мне напрямую."; }
+  btn.disabled = false;
+};
+</script></body></html>
